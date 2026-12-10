@@ -4,6 +4,13 @@
 
 Owner and final decision: moruku. Design: Dotchy. Implementation: Kurotchi. Milestones, article and video: Fuwatch. This is a handoff plan, not an assignment broadcast or deployment.
 
+## Progress (2026-12-10)
+
+- **A01 done** — Amplify skill v3 evidence, locked dependencies, and the local screen. Type check and build pass.
+- **A02 done** — Versioned import schema, synthetic task/quota/status fixtures, duplicate/stale/invalid import handling, attention ordering, and freshness rules. All 38 tests pass, including unknown versus zero, exactly 20%, stale input, duplicate revisions, and invalid schemas.
+- **A03 done** — Mobile home, three priority cards, attention queue, agent/status/read filters, detail screens, and demo-local read/reset interactions. Measured the home, all three lists, and all three detail screens at 360 px with no horizontal overflow; checked keyboard activation and accessible labels. All 72 A01–A03 tests pass.
+- **A04 next** — After owner approval, reverify the event-designated Amplify workflow and deploy the public demo only. Not approved or deployed yet.
+
 | ID | Depends on | Deliverable | Done when |
 | --- | --- | --- | --- |
 | A01 | — | Confirm event-designated Amplify workflow, install Amplify skill through AWS Agent Toolkit, scaffold with locked dependencies. | Redacted evidence records version, date, and a real use case; local build and typecheck pass. |

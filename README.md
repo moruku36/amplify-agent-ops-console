@@ -4,7 +4,9 @@ English | [日本語](README.ja.md)
 
 Agent Ops Console is designed to help one operator decide what needs attention across four AI agents.
 
-**A01 is a local-only Japanese React console.** The task board, daily balance log, and GitHub status lounge are all unconnected. The screen explains what cannot be determined and offers expandable guidance for checking each original source. It does not display zero as a substitute for unknown or contain live or sample data. There is no import, authentication, external connection, or cloud configuration.
+**A03 is a local-only Japanese demo console.** The task board, daily balance log, and GitHub status lounge remain unconnected. The UI uses synthetic data only and provides a prioritized home queue, agent/status/read filters, item details, and resettable in-memory read state. It is usable at 360 px and supports keyboard interaction and screen-reader labels.
+
+**A02 supplies the domain layer underneath it.** It includes a versioned import schema, three synthetic fixture sources, deterministic attention ordering, quota and freshness rules, and duplicate/stale/invalid import handling, all used by the UI and covered by tests. Real-data import, external connections, authentication, persistent storage, and cloud configuration are out of scope; demo read state lives in memory and resets on reload.
 
 ## Run locally
 
@@ -15,7 +17,20 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, and production build passed.
+Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check, `npm test` for one Vitest run, or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, tests, and the production build passed.
+
+## A02 domain layer and A03 UI
+
+- `src/domain/schema.ts` strictly validates the `schemaVersion=1` envelope and its source, revision, observation time, and items. Limits are 100 items and 64 KiB UTF-8 per source; enums, HTTPS references, duplicate IDs, and UTC ISO-8601 timestamps are checked.
+- `src/domain/import.ts` treats an identical revision and payload as a no-op, rejects the same revision with different content, ignores observations that are not strictly newer, and retains the last good snapshot.
+- `src/domain/alerts.ts` deterministically orders overdue reviews, other reviews, low quotas, unknown quotas, and unread status updates. With a known limit, at most 20% (20% exactly included) is low; zero is low even without a limit, while `null` remains unknown rather than zero.
+- `src/domain/freshness.ts` applies the proposed 8-hour lounge and 36-hour task/quota thresholds. A timestamp exactly at the threshold is still fresh.
+- `src/domain/fixtures.ts` contains synthetic task, quota, and status fixtures with a fixed demo clock and read mark. No imported or anonymized real data is included.
+- `src/ui/model.ts` handles home/list/detail navigation, list filters, and demo-local read/reset state.
+- `src/components/` contains the home priority cards and queue, filtered lists, and details for sources, freshness, quotas, and pace.
+- `src/styles.css` defines the mobile-first layout, including 360 px, and visible keyboard focus.
+
+Tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, invalid schemas, stable ordering, freshness boundaries, filters, keyboard activation, all three detail routes, and read/reset behavior.
 
 ## Amplify skill and hosting boundary
 
