@@ -2,12 +2,27 @@ English | [日本語](README.ja.md)
 
 # Agent Ops Console
 
-Decide what needs attention across four AI agents in one mobile-friendly view.
+Agent Ops Console is designed to help one operator decide what needs attention across four AI agents.
 
-AWS Amplify Your Ideas · #workplace-efficiency · Design only; not deployed.
+**A01 is a local-only Japanese React console.** The task board, daily balance log, and GitHub status lounge are all unconnected. The screen explains what cannot be determined and offers expandable guidance for checking each original source. It does not display zero as a substitute for unknown or contain live or sample data. There is no import, authentication, external connection, or cloud configuration.
+
+## Run locally
+
+Verified with Node.js 26.13.0 and npm 11.20.0. Direct dependencies use exact versions; the committed lockfile pins transitive dependencies.
+
+```sh
+npm ci --ignore-scripts
+npm run dev
+```
+
+Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, and production build passed.
+
+## Amplify skill and hosting boundary
+
+The AWS Agent Toolkit `aws-amplify` skill v3 was installed project-locally on 2026-12-10 from upstream commit `ed2bc69c8e50b6383723eda2d9195a983e1d32e3`. Its instructions informed the local build check and the future Gen 3 hosting boundary. A Vite static build uses `dist/` and needs no Amplify adapter. A01 does not configure or invoke Amplify. [Pinned skill reinstall steps](README.ja.md#aws-amplify-スキルの利用記録)
+
+## Project documents
 
 - [Architecture, data flow, UI and security](docs/architecture.en.md)
 - [Implementation backlog and submission checklist](docs/implementation.en.md)
 - [Official competition rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules)
-
-The first release is a hands-on public demo with entirely synthetic data. Real task, balance and status data goes only to a separate, sign-in-gated owner app if that phase is approved. Neither app can instruct an agent or modify an upstream service.

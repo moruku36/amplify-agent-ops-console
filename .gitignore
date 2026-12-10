@@ -1,0 +1,15 @@
+/.agents/
+node_modules/
+dist/
+*.tsbuildinfo
+
+.env
+.env.*
+.secrets/
+secrets/
+.aws/
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
