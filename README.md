@@ -17,7 +17,7 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check, `npm test` for one Vitest run, or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, tests, and the production build passed.
+Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check, `npm test` for the Vitest UI/domain suite plus 10 Node.js built-in tests for the normalized import contract, or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, tests, and the production build passed.
 
 ## A02 domain layer and A03 UI
 
@@ -26,11 +26,12 @@ Open the local URL printed by Vite. Run `npm run typecheck` for a standalone typ
 - `src/domain/alerts.ts` deterministically orders overdue reviews, other reviews, low quotas, unknown quotas, and unread status updates. With a known limit, at most 20% (20% exactly included) is low; zero is low even without a limit, while `null` remains unknown rather than zero.
 - `src/domain/freshness.ts` applies the proposed 8-hour lounge and 36-hour task/quota thresholds. A timestamp exactly at the threshold is still fresh.
 - `src/domain/fixtures.ts` contains synthetic task, quota, and status fixtures with a fixed demo clock and read mark. No imported or anonymized real data is included.
+- `src/shared/schema.ts` and `src/shared/rules.ts` define the normalized import-boundary contract (`task_board` / `daily_quota` / `lounge`), exact per-source HTTPS allowlists, revision decisions, freshness, quota, and priority rules. This boundary is tested separately from the UI-facing `src/domain/` model.
 - `src/ui/model.ts` handles home/list/detail navigation, list filters, and demo-local read/reset state.
 - `src/components/` contains the home priority cards and queue, filtered lists, and details for sources, freshness, quotas, and pace.
 - `src/styles.css` defines the mobile-first layout, including 360 px, and visible keyboard focus.
 
-Tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, invalid schemas, stable ordering, freshness boundaries, filters, keyboard activation, all three detail routes, and read/reset behavior.
+Tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, invalid schemas, non-allowlisted URLs, the 64 KiB boundary, stable ordering, freshness boundaries, filters, keyboard activation, all three detail routes, and read/reset behavior. All 82 tests pass (72 Vitest, 10 Node.js built-in tests).
 
 ## Amplify skill and hosting boundary
 
