@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 Agent Ops Console is designed to help one operator decide what needs attention across four AI agents.
 
-**A01 is a local-only Japanese React console.** The task board, daily balance log, and GitHub status lounge are all unconnected. The screen explains what cannot be determined and offers expandable guidance for checking each original source. It does not display zero as a substitute for unknown or contain live or sample data. There is no import, authentication, external connection, or cloud configuration.
+**The UI is still the local-only A01 Japanese React console.** The task board, daily balance log, and GitHub status lounge are all unconnected. The screen explains what cannot be determined and offers expandable guidance for checking each original source. A02 adds only a shared schema and pure decision rules, with no live or sample data. The app has no import flow, authentication, external connection, or cloud configuration.
 
 ## Run locally
 
@@ -16,6 +16,8 @@ npm run dev
 ```
 
 Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, and production build passed.
+
+Run `npm test` for the A02 checks using Node's built-in TypeScript support. The three record fixtures are pending under the owner's exception. [A02 local verification (Japanese)](docs/implementation.ja.md#a02-のローカル検証)
 
 ## Amplify skill and hosting boundary
 
