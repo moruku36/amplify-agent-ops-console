@@ -69,6 +69,10 @@ AWS Agent Toolkit の `aws-amplify` スキル **v3** を、上流コミット `e
 )
 ```
 
+## 開発協力
+
+プロジェクトのオーナーは [moruku36](https://github.com/moruku36) です。AI コーディングツールの Codex は、データソースの未接続状態を示す [A01 のローカルコンソール](https://github.com/moruku36/amplify-agent-ops-console/pull/3)の実装を支援しました。[A02](https://github.com/moruku36/amplify-agent-ops-console/pull/4) では、共通スキーマ、アラートと取込の判定ルール、およびそのテストの作成を支援しました。
+
 ## 関連資料
 
 - [全体設計・データフロー・画面・セキュリティ](docs/architecture.ja.md)

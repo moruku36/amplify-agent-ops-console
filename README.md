@@ -41,6 +41,10 @@ Tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, 
 
 The AWS Agent Toolkit `aws-amplify` skill v3 was installed project-locally on 2026-12-10 from upstream commit `ed2bc69c8e50b6383723eda2d9195a983e1d32e3`. Its instructions informed the local build check and the original Gen 3 hosting plan. A Vite static build uses `dist/` and needs no Amplify adapter. A01 does not configure or invoke Amplify. [Pinned skill reinstall steps](README.ja.md#aws-amplify-スキルの利用記録)
 
+## Development acknowledgment
+
+Project owner: [moruku36](https://github.com/moruku36). Codex, an AI coding tool, helped implement the [A01 local console](https://github.com/moruku36/amplify-agent-ops-console/pull/3), which shows when data sources are not connected. For [A02](https://github.com/moruku36/amplify-agent-ops-console/pull/4), it helped write the shared schema, alert and import rules, and their tests.
+
 ## Project documents
 
 - [Architecture, data flow, UI and security](docs/architecture.en.md)
