@@ -22,6 +22,17 @@ function nav(): HTMLElement {
 }
 
 describe('A03 demo console', () => {
+  it('renders 私の判断待ち first with disconnected status, no numeric counts, and no buttons', () => {
+    render(<App />);
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings[0]?.textContent?.trim()).toBe('私の判断待ち');
+    const region = screen.getByRole('region', { name: '私の判断待ち' });
+    const regionText = region.textContent ?? '';
+    expect(regionText).toContain('判定不可（未接続）');
+    expect(regionText).not.toMatch(/[0-9０-９]/);
+    expect(within(region).queryAllByRole('button')).toHaveLength(0);
+  });
+
   it('renders the three attention cards, queue, tabs, and reset control', () => {
     render(<App />);
 
