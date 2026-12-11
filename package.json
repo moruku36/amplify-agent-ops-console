@@ -9,6 +9,7 @@
     "test": "vitest run --config vite.demo.config.mjs src && node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
+    "package:public": "node scripts/package-public.mjs",
     "build:demo": "vite build --config vite.demo.config.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },

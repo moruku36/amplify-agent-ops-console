@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync,
+  rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,25 +16,26 @@ import { JSDOM } from 'jsdom';
 import { DEMO_NOW, demoOwnerId, demoSnapshots } from '../src/domain/fixtures.ts';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
+const packager = 'scripts/package-public.mjs';
 const publicInputs = [
-  'package.json', 'vite.config.mjs',
+  'package.json', 'vite.config.mjs', 'firebase.json', packager,
   'public-static/index.html', 'public-static/en/index.html', 'public-static/styles.css',
 ];
 
-function readDist(root: string) {
-  const dist = join(root, 'dist');
+function readFiles(dist: string) {
   return Object.fromEntries(readdirSync(dist, { recursive: true, withFileTypes: true })
     .filter((entry) => !entry.isDirectory())
     .map((entry) => {
       const path = join(entry.parentPath, entry.name);
       assert.ok(entry.isFile(), `Unexpected non-file in dist: ${path}`);
-      return [path.slice(dist.length + 1), readFileSync(path, 'utf8')];
+      return [path.slice(dist.length + 1), readFileSync(path)];
     }));
 }
 
 function build(root: string, env: NodeJS.ProcessEnv = process.env) {
   execFileSync('npm', ['run', 'build'], { cwd: root, env, stdio: 'pipe' });
-  return readDist(root);
+  return Object.fromEntries(Object.entries(readFiles(join(root, 'dist')))
+    .map(([file, bytes]) => [file, bytes.toString('utf8')]));
 }
 
 const pages = [
@@ -147,6 +149,94 @@ describe('A04 default production artifact', () => {
       window.close();
     });
   }
+
+  it('stages byte-identical output for project-unbound Hosting with native directory indexes', () => {
+    const config = JSON.parse(readFileSync(join(root, 'firebase.json'), 'utf8'));
+    // No project binding, custom routing rules, hooks or alternate serving roots.
+    assert.deepEqual(config, { hosting: { public: 'dist-public', cleanUrls: true, trailingSlash: true } });
+    const output = join(root, config.hosting.public);
+    mkdirSync(output);
+    writeFileSync(join(output, 'stale.html'), 'not for release');
+    const built = readFiles(join(root, 'dist'));
+    execFileSync('npm', ['run', 'package:public'], { cwd: root, stdio: 'pipe' });
+    const staged = readFiles(output);
+    assert.deepEqual(staged, built);
+    assert.deepEqual(readFiles(join(root, 'dist')), built, 'Packaging must not change the build');
+
+    // Resolve the two directory indexes and their assets offline. No Firebase runtime is used.
+    for (const page of pages) {
+      const url = new URL(`/${page.route}`, 'https://hosting.invalid');
+      const { window } = new JSDOM(staged[`${url.pathname.slice(1)}index.html`].toString(), { url: url.href });
+      const document = window.document;
+      assert.equal(document.documentElement.lang, page.lang);
+      const style = new URL(document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.href);
+      assert.equal(style.origin, url.origin);
+      assert.match(style.pathname, /^\/assets\/styles-[\w-]+\.css$/);
+      assert.ok(staged[style.pathname.slice(1)].length);
+      assert.equal(document.querySelector<HTMLAnchorElement>('a[hreflang]')!.href,
+        new URL(`/${page.otherRoute}`, url).href);
+      window.close();
+    }
+  });
+
+  it('withdraws stale output on invalid builds and never follows symlinks', async (t) => {
+    const css = Object.keys(artifact).find((file) => file.endsWith('.css'))!;
+    const invalid: [string, (dist: string) => void][] = [
+      ['missing dist', (dist) => rmSync(dist, { recursive: true })],
+      ['missing English page', (dist) => rmSync(join(dist, 'en/index.html'))],
+      ['extra hidden file', (dist) => writeFileSync(join(dist, '.env'), 'not for release')],
+      ['extra nested entry', (dist) => mkdirSync(join(dist, 'en/extra'))],
+      ['extra asset', (dist) => writeFileSync(join(dist, 'assets/demo.js'), 'not for release')],
+      ['renamed CSS', (dist) => renameSync(join(dist, css), join(dist, 'assets/other.css'))],
+      ['unreferenced hashed CSS', (dist) => renameSync(join(dist, css), join(dist, 'assets/styles-Other.css'))],
+      ['directory in place of a file', (dist) => {
+        rmSync(join(dist, 'index.html'));
+        mkdirSync(join(dist, 'index.html'));
+      }],
+      ...['.', 'en', 'assets', 'index.html', css].map((entry): [string, (dist: string) => void] => [
+        `symlink at dist/${entry}`, (dist) => {
+          const path = join(dist, entry);
+          const target = join(dirname(dist), 'outside');
+          renameSync(path, target);
+          symlinkSync(target, path, lstatSync(target).isDirectory() ? 'dir' : 'file');
+        },
+      ]),
+      ['dangling symlink', (dist) => {
+        rmSync(join(dist, 'en/index.html'));
+        symlinkSync('missing', join(dist, 'en/index.html'));
+      }],
+    ];
+
+    for (const [name, mutate] of invalid) {
+      await t.test(name, (caseTest) => {
+        const fixture = mkdtempSync(join(tmpdir(), 'agent-ops-a04-package-'));
+        caseTest.after(() => rmSync(fixture, { recursive: true, force: true }));
+        const dist = join(fixture, 'dist');
+        for (const [file, bytes] of Object.entries(artifact)) {
+          mkdirSync(dirname(join(dist, file)), { recursive: true });
+          writeFileSync(join(dist, file), bytes);
+        }
+        const script = join(fixture, packager);
+        mkdirSync(dirname(script));
+        copyFileSync(join(root, packager), script);
+        const output = join(fixture, 'dist-public');
+        const previous = join(fixture, 'previous');
+        const linkedOutput = name === 'missing dist';
+        const stale = linkedOutput ? previous : output;
+        mkdirSync(stale);
+        writeFileSync(join(stale, 'index.html'), 'stale');
+        if (linkedOutput) symlinkSync(previous, output, 'dir');
+        mutate(dist);
+
+        const result = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, /Public packaging failed:/);
+        assert.equal(lstatSync(output, { throwIfNoEntry: false }), undefined);
+        if (linkedOutput) assert.equal(readFileSync(join(previous, 'index.html'), 'utf8'), 'stale');
+        assert.ok(!readdirSync(fixture).some((entry) => entry.startsWith('.dist-public-')));
+      });
+    }
+  });
 
   it('ignores public folders and environment values and removes stale output', () => {
     const planted = {
