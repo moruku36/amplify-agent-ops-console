@@ -8,6 +8,10 @@ Agent Ops Console is designed to help one operator decide what needs attention a
 
 **A02 supplies the domain layer underneath it.** It includes a versioned import schema, three synthetic fixture sources, deterministic attention ordering, quota and freshness rules, and duplicate/stale/invalid import handling, all used by the UI and covered by tests. Real-data import, external connections, authentication, persistent storage, and cloud configuration are out of scope; demo read state lives in memory and resets on reload.
 
+**Demo hosting decision** — A04 will serve only the synthetic demo in `dist/` on the free Firebase Hosting Spark plan. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
+
+The event requires an app built on the AWS Amplify free tier and deployed on Amplify. A Firebase-only release cannot meet that requirement, so submission is on hold under this plan.
+
 ## Run locally
 
 Verified with Node.js 26.13.0 and npm 11.20.0. Direct dependencies use exact versions; the committed lockfile pins transitive dependencies.
@@ -35,7 +39,7 @@ Tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, 
 
 ## Amplify skill and hosting boundary
 
-The AWS Agent Toolkit `aws-amplify` skill v3 was installed project-locally on 2026-12-10 from upstream commit `ed2bc69c8e50b6383723eda2d9195a983e1d32e3`. Its instructions informed the local build check and the future Gen 3 hosting boundary. A Vite static build uses `dist/` and needs no Amplify adapter. A01 does not configure or invoke Amplify. [Pinned skill reinstall steps](README.ja.md#aws-amplify-スキルの利用記録)
+The AWS Agent Toolkit `aws-amplify` skill v3 was installed project-locally on 2026-12-10 from upstream commit `ed2bc69c8e50b6383723eda2d9195a983e1d32e3`. Its instructions informed the local build check and the original Gen 3 hosting plan. A Vite static build uses `dist/` and needs no Amplify adapter. A01 does not configure or invoke Amplify. [Pinned skill reinstall steps](README.ja.md#aws-amplify-スキルの利用記録)
 
 ## Project documents
 
