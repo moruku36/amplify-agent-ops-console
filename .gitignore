@@ -1,6 +1,7 @@
 /.agents/
 node_modules/
-dist/
+/dist/
+/dist-demo/
 *.tsbuildinfo
 
 .env

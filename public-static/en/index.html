@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="description" content="The public preview of Agent Ops Console shows which sources are connected." />
+    <title>Source connections | Agent Ops Console</title>
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <header class="shell masthead">
+      <span class="brand">Agent Ops Console</span>
+      <nav aria-label="Language">
+        <a lang="ja" hreflang="ja" href="../">日本語</a>
+      </nav>
+    </header>
+
+    <main id="main-content" class="shell" tabindex="-1">
+      <div class="intro">
+        <p class="eyebrow">Public preview</p>
+        <h1>Source connections</h1>
+        <p>No data sources are connected to this preview. Without source data, we can’t tell whether anything needs attention.</p>
+      </div>
+
+      <section aria-labelledby="sources-heading">
+        <h2 id="sources-heading">Data sources</h2>
+        <ul class="sources" role="list">
+          <li class="source">
+            <h3>Task board</h3>
+            <p class="connection">Not connected</p>
+          </li>
+          <li class="source">
+            <h3>Daily balance log</h3>
+            <p class="connection">Not connected</p>
+          </li>
+          <li class="source">
+            <h3>GitHub status lounge</h3>
+            <p class="connection">Not connected</p>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="shell site-footer">
+      <p>Only connection status is shown. No task counts, balances, or status updates are displayed.</p>
+    </footer>
+  </body>
+</html>

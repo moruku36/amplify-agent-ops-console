@@ -24,9 +24,9 @@ flowchart LR
   EXP -->|"Preview and approve import"| APP
 ```
 
-One TypeScript/React + Vite workspace with shared domain and UI code, separate demo and owner entry points, separate artifact directories and separate Hosting apps. A04 permits only a static site on the free Firebase Hosting Spark plan. The public build must contain neither fabricated nor personal records. For each disconnected source, show “Not connected” instead of a count, balance or status; missing data is not zero. The current fixture-backed A03 build is not eligible for publication. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
+The repo contains two independent Vite builds. The default A04 build takes two HTML entry points and a local stylesheet from `public-static/` and replaces `dist/`. The Japanese and English pages need no JavaScript. The TypeScript/React A03 entry uses fixture and domain code only for the local demo, with its own Vite config and `dist-demo/` output. Any future owner app must remain on a separate entry point, artifact, and Hosting app.
 
-The public build must not import the owner bundle, include cloud outputs, carry live URLs or credentials, or call private APIs. Keep A02/A03 fixtures out of the public bundle, not merely hidden in the UI.
+A04 permits only a static site on the free Firebase Hosting Spark plan. The public build contains neither fabricated nor personal records. Disconnected sources show “Not connected” instead of a count, balance or status. The build does not copy `public/` files, read dotenv files or expose process environment variables. There are no scripts, owner outputs, live source URLs, credentials or API calls in `dist/`. The fixture-backed A03 build is not eligible for publication. Nothing has been deployed, and there is no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
 
 The owner phase uses Amplify Gen 2 Auth and Data (Cognito, AppSync, DynamoDB). Disable self-registration; provision only the owner, use MFA where configured, and allow only the dedicated Cognito group. Read API and write mutations both enforce the group server-side; no public API key, guest permissions or permissive defaults. Restrict direct table writes to the import function role; import and mark-read are the only app writes. A separate session without the group must fail even if the caller knows an endpoint or record ID. Keep release and owner environment configuration apart. [Amplify Gen 2 authorization](https://docs.amplify.aws/react/build-a-backend/data/customize-authz/)
 
@@ -68,6 +68,8 @@ Contract: versioned JSON envelope with schemaVersion=1, source, revision, observ
 | SourceSnapshot | source key, revision, observedAt, importedAt, normalized items; retain only active snapshot and an optional previous comparable quota measurement |
 
 ## 4. Mobile UX and alert logic
+
+The A04 preview lists all three sources with text connection labels, accessible language navigation, and a skip link. It does not render the queue below or imply that there is nothing to review. The flow and alert rules apply to the local A03 demo and describe the proposed connected experience.
 
 ```mermaid
 flowchart TD

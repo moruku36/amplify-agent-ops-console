@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "test": "vitest run src && node --test tests/a02.test.ts",
+    "dev": "npm run dev:demo",
+    "dev:demo": "vite --config vite.demo.config.mjs --host 127.0.0.1",
+    "test": "vitest run --config vite.demo.config.mjs src && node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build",
+    "build": "vite build",
+    "build:demo": "vite build --config vite.demo.config.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
