@@ -27,7 +27,7 @@ npm run build
 npm run preview
 ```
 
-`npm run build` は `dist/` を A04 の公開プレビューで置き換えます。`npm run preview` が表示するループバック URL で日本語版を開き、English リンクから `/en/` の英語版に移動できます。JavaScript は不要です。ビルド元は `public-static/` で、Vite の `public/` ファイルをコピーせず、`.env` ファイルやプロセスの環境変数を埋め込みません。公開候補は `dist/` のみです。
+`npm run build` は `dist/` を A04 の公開プレビューで置き換えます。`npm run preview` が表示するループバック URL で日本語版を開き、English リンクから `/en/` の英語版に移動できます。JavaScript は不要です。ビルド元は `public-static/` で、Vite の `public/` ファイルをコピーせず、`.env` ファイルやプロセスの環境変数を埋め込みません。Hosting 用にはビルド成功後に `npm run package:public` を実行します。公開候補は検証済みの `dist-public/` のみです。[A04 の公開・切り戻し判定](docs/implementation.ja.md#a04-の公開切り戻し判定)
 
 架空データを使う A03 のローカル検証には `npm run dev:demo`（または `npm run dev`）を使います。`npm run build:demo` の出力先は `dist-demo/` で、`dist/` は上書きしません。`dist-demo/` は公開しません。`npm test` は既存の A02・A03 テストに加え、A04 の日英画面と本番成果物を検証します。A03 のファイルなしでビルドでき、`public/`、環境変数、前回の出力が成果物に混入しないことも確認します。
 

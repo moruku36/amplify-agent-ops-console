@@ -17,7 +17,7 @@ Owner and final decision: moruku. Design: Dotchy. Implementation: Kurotchi. Mile
 | A01 | — | Confirm event-designated Amplify workflow, install Amplify skill through AWS Agent Toolkit, scaffold with locked dependencies. | Redacted evidence records version, date, and a real use case; local build and typecheck pass. |
 | A02 | A01 | Shared schema, three fixture sources, deterministic alert tests. | Tests cover unknown/zero values, exactly 20%, stale input, duplicate revisions, and invalid schema. |
 | A03 | A02 | Mobile home + filters, detail, demo read/unread and reset. | At 360 px no horizontal overflow; keyboard and screen-reader labels; three priority cards open; a reset reproduces the scenario. |
-| A04 | A03 | Build and verify the isolated static `dist/` locally. Before any publication, check the free quotas and original-work rule and obtain release approval. Serve only `dist/` on Spark. | Local build and artifact checks pass. For an approved release, also verify signed-out access and reload, no private or fixture data, owner config, secrets, private hostnames or API calls in requests or artifacts, and previous-build recovery. |
+| A04 | A03 | Build the isolated static `dist/` locally and package only the verified files into `dist-public/` for Spark. | The offline build, packaging and tests pass. Publication remains subject to the separate gate below. |
 | B01 | A02 | Optional owner app with dedicated Cognito group and Gen 2 Data; narrow mutations only. | Owner succeeds; anonymous and non-owner reads/writes fail; same tests on production-style build. No guest/API-key fallback. |
 | B02 | B01 | Optional manual import preview, active snapshot and read marks; freshness UI. | Identical import is a no-op; outdated/malformed/oversized inputs do not erase the good snapshot; two concurrent writes cannot silently overwrite. |
 | C01 | A04 + event eligibility | Assemble submission: code/README, link, skill proof, video and article. | Owner can review a complete release checklist; public access and application claims match observed results. |
@@ -28,7 +28,14 @@ Owner and final decision: moruku. Design: Dotchy. Implementation: Kurotchi. Mile
 - January 10 JST: aim for a submission-ready draft. Official deadline is January 15, 2027 23:59 PST (January 16 16:59 JST); verify before submission. [Event page](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules)
 - Demo story: open the public screen on a phone and show how each source is labeled when disconnected. Do not stage review requests, quota warnings or unread messages. Measure elapsed time; don't claim improvements before timing both workflows. Video target 2:30; article at least 500 words, covering the problem, aha moment, practical tip, lessons, next change and actual costs.
 
-## Release gate
+## A04 release and rollback gate
+
+1. **Offline candidate.** With dependencies already present, run `npm run typecheck && npm test && npm run build && npm run package:public`. Stop if anything fails and do not serve an earlier candidate. Packaging withdraws the old `dist-public/` before checking the new build and stages only `index.html`, `en/index.html`, and the single `assets/styles-<hash>.css` they both reference. Extra or missing entries, non-regular files, and symlinks fail the check. Do not publish `dist/`, `dist-demo/`, or the repository root.
+2. **Before a future release.** `firebase.json` has no project binding. Obtain separate owner approval of the exact site and candidate, confirm it is on Spark with sufficient free quota, and confirm access to rollback or disable Hosting before going live. Review the staged bytes for fixtures, private records, owner config, credentials and private endpoints. Record the candidate and the last known-good Hosting version, or explicitly record that this is the first release.
+3. **After an approved release.** In a signed-out session, open and reload `/` (Japanese) and `/en/` (English), check both language links and the shared CSS, and verify that an unknown path returns 404 rather than either page. Check that the pages make no API or third-party requests.
+4. **If a check fails.** Restore the recorded good version from Hosting release history and repeat the signed-out checks. On a first release with no previous version, disable Hosting serving for the approved site and verify anonymously that both routes and the released CSS no longer serve the candidate. Nothing has been released in this offline rehearsal.
+
+## Submission gate
 
 - [ ] The event requires an app built on the AWS Amplify free tier and deployed on Amplify. A Firebase-only release cannot meet that requirement, so submission is on hold under this plan.
 - [ ] Judge URL works without sign-in from a clean session and will remain available through judging.
