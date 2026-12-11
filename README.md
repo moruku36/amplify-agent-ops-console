@@ -8,7 +8,9 @@ Agent Ops Console is designed to help one operator decide what needs attention a
 
 **A02 supplies the domain layer underneath it.** It includes a versioned import schema, three synthetic fixture sources, deterministic attention ordering, quota and freshness rules, and duplicate/stale/invalid import handling, all used by the UI and covered by tests. Real-data import, external connections, authentication, persistent storage, and cloud configuration are out of scope; demo read state lives in memory and resets on reload.
 
-**Demo hosting decision** — A04 permits only a static site on the free Firebase Hosting Spark plan. The public build must contain neither fabricated nor personal records. For each disconnected source, show “Not connected” instead of a count, balance or status; missing data is not zero. The current fixture-backed A03 build is not eligible for publication. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
+**A04 is the separate, bilingual public preview.** It reports the task board, daily balance log, and GitHub status lounge as “Not connected.” Missing data is not zero, and the preview does not report alerts or an all-clear. It has no fabricated or personal records and makes no API calls.
+
+Only the free Firebase Hosting Spark plan is in scope for any future release. The fixture-backed A03 demo is not eligible for publication. Nothing has been deployed, and there is no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
 
 The event requires an app built on the AWS Amplify free tier and deployed on Amplify. A Firebase-only release cannot meet that requirement, so submission is on hold under this plan.
 
@@ -16,12 +18,18 @@ The event requires an app built on the AWS Amplify free tier and deployed on Amp
 
 Verified with Node.js 26.13.0 and npm 11.20.0. Direct dependencies use exact versions; the committed lockfile pins transitive dependencies.
 
+Install with `npm ci --ignore-scripts` if dependencies are not already present.
+
 ```sh
-npm ci --ignore-scripts
-npm run dev
+npm run typecheck
+npm test
+npm run build
+npm run preview
 ```
 
-Open the local URL printed by Vite. Run `npm run typecheck` for a standalone type check, `npm test` for the Vitest UI/domain suite plus 10 Node.js built-in tests for the normalized import contract, or `npm run build` to type-check and write static files to `dist/`. Run `npm run preview` to inspect that build locally. Clean installation, type checking, tests, and the production build passed.
+`npm run build` replaces `dist/` with the A04 preview. Open the loopback URL printed by `npm run preview` for Japanese, then follow the English link to `/en/`. The preview works without JavaScript. It builds from `public-static/`, without copying Vite `public/` files or exposing dotenv or process environment variables. Only `dist/` is a candidate for public hosting.
+
+Use `npm run dev:demo` (also `npm run dev`) for the local, fixture-backed A03 console. `npm run build:demo` writes to `dist-demo/`, never to `dist/`. Do not publish `dist-demo/`. `npm test` runs the existing A02/A03 tests and the A04 regressions for both languages and the actual production artifact, including a clean build without A03 inputs and tests for public-directory, environment, and stale-output leaks.
 
 ## A02 domain layer and A03 UI
 
@@ -35,7 +43,7 @@ Open the local URL printed by Vite. Run `npm run typecheck` for a standalone typ
 - `src/components/` contains the home priority cards and queue, filtered lists, and details for sources, freshness, quotas, and pace.
 - `src/styles.css` defines the mobile-first layout, including 360 px, and visible keyboard focus.
 
-Tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, invalid schemas, non-allowlisted URLs, the 64 KiB boundary, stable ordering, freshness boundaries, filters, keyboard activation, all three detail routes, and read/reset behavior. All 82 tests pass (72 Vitest, 10 Node.js built-in tests).
+The 82 existing A02/A03 tests cover unknown versus zero, exactly 20%, stale input, duplicate revisions, invalid schemas, non-allowlisted URLs, the 64 KiB boundary, stable ordering, freshness boundaries, filters, keyboard activation, all three detail routes, and read/reset behavior.
 
 ## Amplify skill and hosting boundary
 

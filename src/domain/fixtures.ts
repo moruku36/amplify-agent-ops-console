@@ -8,7 +8,7 @@ import type {
 } from './types';
 
 /**
- * Synthetic scenario authored for the public demo. It contains no exported or
+ * Synthetic scenario for the local-only A03 demo. It contains no exported or
  * anonymized real data. All timestamps are canonical UTC and all links use the
  * reserved example.com domain.
  */
