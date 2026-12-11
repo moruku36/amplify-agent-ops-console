@@ -8,7 +8,7 @@ Agent Ops Console is designed to help one operator decide what needs attention a
 
 **A02 supplies the domain layer underneath it.** It includes a versioned import schema, three synthetic fixture sources, deterministic attention ordering, quota and freshness rules, and duplicate/stale/invalid import handling, all used by the UI and covered by tests. Real-data import, external connections, authentication, persistent storage, and cloud configuration are out of scope; demo read state lives in memory and resets on reload.
 
-**Demo hosting decision** — A04 will serve only the synthetic demo in `dist/` on the free Firebase Hosting Spark plan. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
+**Demo hosting decision** — A04 permits only a static site on the free Firebase Hosting Spark plan. The public build must contain neither fabricated nor personal records. For each disconnected source, show “Not connected” instead of a count, balance or status; missing data is not zero. The current fixture-backed A03 build is not eligible for publication. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
 
 The event requires an app built on the AWS Amplify free tier and deployed on Amplify. A Firebase-only release cannot meet that requirement, so submission is on hold under this plan.
 

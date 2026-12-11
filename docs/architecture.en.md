@@ -13,7 +13,7 @@ Scope: task triage, balance and usage, latest status, provenance and freshness. 
 ```mermaid
 flowchart LR
   J["Anonymous visitor"] --> DEMO["Firebase Hosting Spark (planned)"]
-  F["Synthetic fixtures only"] --> DEMO
+  F["Static UI: disconnected sources"] --> DEMO
   O["Owner"] --> APP["Separate owner Amplify Hosting app"]
   APP --> AUTH["Cognito user pool and owner group"]
   APP -->|"Signed API requests"| API["Amplify Gen 2 Data / AppSync"]
@@ -24,9 +24,9 @@ flowchart LR
   EXP -->|"Preview and approve import"| APP
 ```
 
-One TypeScript/React + Vite workspace with shared domain and UI code, separate demo and owner entry points, separate artifact directories and separate Hosting apps. A04 will serve only the synthetic demo in `dist/` on the free Firebase Hosting Spark plan. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
+One TypeScript/React + Vite workspace with shared domain and UI code, separate demo and owner entry points, separate artifact directories and separate Hosting apps. A04 permits only a static site on the free Firebase Hosting Spark plan. The public build must contain neither fabricated nor personal records. For each disconnected source, show “Not connected” instead of a count, balance or status; missing data is not zero. The current fixture-backed A03 build is not eligible for publication. It has not been deployed and has no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
 
-The public build must not import the owner bundle, include cloud outputs, carry live URLs or credentials, or call private APIs. It uses deterministic fictional tasks, quotas and messages, with resettable tab-local interactions and a visible demo badge. No real data is anonymized into a fixture; fixtures are authored from scratch.
+The public build must not import the owner bundle, include cloud outputs, carry live URLs or credentials, or call private APIs. Keep A02/A03 fixtures out of the public bundle, not merely hidden in the UI.
 
 The owner phase uses Amplify Gen 2 Auth and Data (Cognito, AppSync, DynamoDB). Disable self-registration; provision only the owner, use MFA where configured, and allow only the dedicated Cognito group. Read API and write mutations both enforce the group server-side; no public API key, guest permissions or permissive defaults. Restrict direct table writes to the import function role; import and mark-read are the only app writes. A separate session without the group must fail even if the caller knows an endpoint or record ID. Keep release and owner environment configuration apart. [Amplify Gen 2 authorization](https://docs.amplify.aws/react/build-a-backend/data/customize-authz/)
 
@@ -86,7 +86,7 @@ Home prioritizes overdue review tasks, other items requiring a decision, low quo
 
 ## 5. Cost and reliability
 
-Planning envelope, not a bill: 500 demo loads × 0.5 MB initial assets ≈ 250 MB transfer; 12 builds × 3 min ≈ 36 build minutes; 2 owner visits/day × 30 days × 3 source reads ≈ 180 source reads before pagination, mutations and retries. Prefer static hosting, compressed assets, one deploy region, no SSR, inference, scheduled infrastructure or persistent demo storage. Check Spark storage and transfer quotas before publishing; stop rather than pay if they are insufficient. The optional owner backend is outside the demo plan. Record measured usage and actual cost for the submission. Cache immutable public assets; never cache live owner payloads on public infrastructure. Keep the last good demo build as rollback and verify anonymously after rollback. If owner/cloud import is blocked, retain the synthetic demo, not a weakened access model.
+Planning envelope, not a bill: 500 demo loads × 0.5 MB initial assets ≈ 250 MB transfer; 12 builds × 3 min ≈ 36 build minutes; 2 owner visits/day × 30 days × 3 source reads ≈ 180 source reads before pagination, mutations and retries. Prefer static hosting, compressed assets, one deploy region, no SSR, inference, scheduled infrastructure or persistent demo storage. Check Spark storage and transfer quotas before publishing; stop rather than pay if they are insufficient. The optional owner backend is outside the demo plan. Record measured usage and actual cost for the submission. Cache immutable public assets; never cache live owner payloads on public infrastructure. Keep the last good demo build as rollback and verify anonymously after rollback. If owner/cloud import is blocked, keep the public sources disconnected, not a weakened access model.
 
 ## 6. Decisions to verify before implementation
 
