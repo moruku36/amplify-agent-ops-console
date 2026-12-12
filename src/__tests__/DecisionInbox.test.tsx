@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { App } from '../App';
 import { HomeView } from '../components/HomeView';
 import {
   classifyDecisionFields, DECISION_INBOX_DISCONNECTED_LABEL,
@@ -103,5 +104,66 @@ describe('DecisionInbox in HomeView', () => {
     const excluded = renderRegion({ items: [item('z-1', 'self', '判断済み')] });
     expect(excluded.text).toBe('本人の判断待ち 0 件');
     expect(renderRegion({}).text).toBe('本人の判断待ち 0 件');
+  });
+});
+
+describe('App DecisionInbox integration', () => {
+  const COUNT_RE = /[0-9０-９]+\s*件/;
+  const baseEvidence: DecisionObservationEvidence = {
+    status: 'succeeded',
+    coverage: 'complete',
+    observedScope: POLICY.expectedScope,
+    observedRevision: POLICY.expectedRevision,
+    observedAt: '2026-12-12T04:58:00Z',
+    expectedTotal: 2,
+    items: [item('t-1', 'self', '判断待ち'), item('t-2', 'self', '判断待ち')],
+  };
+  const inboxText = () =>
+    screen.getByRole('region', { name: '私の判断待ち' }).textContent ?? '';
+
+  it('drops positive count on failure and input removal', () => {
+    const { rerender } = render(
+      <App decisionInbox={{ evidence: baseEvidence, policy: POLICY }} />,
+    );
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+
+    const failed = { ...baseEvidence, status: 'failed' as const };
+    rerender(<App decisionInbox={{ evidence: failed, policy: POLICY }} />);
+    expect(inboxText()).toContain('取得に失敗したため、件数は判定不可です。');
+    expect(inboxText()).not.toMatch(COUNT_RE);
+
+    rerender(<App />);
+    expect(inboxText()).toContain(DECISION_INBOX_DISCONNECTED_LABEL);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+  });
+
+  it('transitions exact zero at boundary to stale on clock advance', () => {
+    const evidence: DecisionObservationEvidence = {
+      ...baseEvidence,
+      observedAt: '2026-12-12T04:55:00Z',
+      expectedTotal: 2,
+      items: [item('t-3', 'other', '判断待ち'), item('t-4', 'self', '判断済み')],
+    };
+    const { rerender } = render(
+      <App decisionInbox={{ evidence, policy: POLICY }} />,
+    );
+    expect(inboxText()).toContain('本人の判断待ち 0 件');
+
+    const policy = { ...POLICY, referenceUtc: '2026-12-12T05:00:01Z' };
+    rerender(<App decisionInbox={{ evidence, policy }} />);
+    expect(inboxText()).toContain('情報が古いため、現在の件数は判定不可です。');
+    expect(inboxText()).toContain('2026-12-12T04:55:00Z');
+    expect(inboxText()).not.toMatch(COUNT_RE);
+  });
+
+  it('treats total mismatch with empty items as unavailable, not zero', () => {
+    const evidence: DecisionObservationEvidence = {
+      ...baseEvidence,
+      expectedTotal: 1,
+      items: [],
+    };
+    render(<App decisionInbox={{ evidence, policy: POLICY }} />);
+    expect(inboxText()).toMatch(/(?:全体の|現在の)件数は判定不可です。/);
+    expect(inboxText()).not.toMatch(COUNT_RE);
   });
 });

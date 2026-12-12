@@ -21,6 +21,7 @@ import {
   type ListTab,
   type View,
 } from './ui/model';
+import type { DecisionInboxInput } from './ui/decisionInbox';
 import { formatJst, TAB_LABELS } from './ui/presentation';
 
 type Tab = 'home' | ListTab;
@@ -38,7 +39,11 @@ function activeTab(view: View): Tab {
   return view.from;
 }
 
-export function App() {
+interface AppProps {
+  readonly decisionInbox?: DecisionInboxInput;
+}
+
+export function App({ decisionInbox }: AppProps) {
   const [state, dispatch] = useReducer(
     demoReducer,
     undefined,
@@ -140,6 +145,7 @@ export function App() {
       <main id="main-content" className="shell main-content" tabIndex={-1}>
         {state.view.name === 'home' ? (
           <HomeView
+            decisionInbox={decisionInbox}
             headingRef={headingRef}
             items={attention}
             groups={groups}
