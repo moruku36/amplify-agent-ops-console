@@ -283,4 +283,84 @@ describe('App DecisionInbox integration', () => {
     expect(inboxText()).not.toMatch(COUNT_RE);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  const UNKNOWN_TEXT = '現在の件数は判定不可です。';
+  const makeInbox = (
+    rev: string, observedAt: string, items = baseEvidence.items,
+    { scope = POLICY.expectedScope, referenceUtc = POLICY.referenceUtc, status = 'succeeded' }: {
+      scope?: string; referenceUtc?: string; status?: DecisionObservationEvidence['status'];
+    } = {},
+  ): DecisionInboxInput => ({
+    evidence: { ...baseEvidence, status, observedScope: scope, observedRevision: rev, observedAt, expectedTotal: items.length, items },
+    policy: { ...POLICY, expectedScope: scope, expectedRevision: rev, referenceUtc },
+  });
+  const expectNoCount = (text = UNKNOWN_TEXT) => {
+    expect(inboxText()).toContain(text);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    expect(vi.getTimerCount()).toBe(0);
+  };
+  const expectCount = (n: number) => {
+    expect(inboxText()).toContain(`本人の判断待ち ${n} 件`);
+    expect(vi.getTimerCount()).toBe(1);
+  };
+
+  it('blocks older fresh zero rollback across repeats, replay, and failure/invalid gaps', () => {
+    const rev2 = makeInbox('rev-2', '2026-12-12T04:59:00Z');
+    const olderZero = makeInbox('rev-1', '2026-12-12T04:58:00Z', []);
+    const { rerender } = render(<App decisionInbox={rev2} />);
+    expectCount(2);
+    rerender(<App decisionInbox={makeInbox('rev-2', '2026-12-12T04:59:00Z', baseEvidence.items.map(({ id, classification }) => ({ classification, id })))} />);
+    expectCount(2);
+    for (const next of [olderZero, olderZero, rev2]) { rerender(<App decisionInbox={next} />); expectNoCount(); }
+    rerender(<App decisionInbox={makeInbox('rev-3', '2026-12-12T05:00:00Z')} />);
+    expectCount(2);
+    rerender(<App decisionInbox={makeInbox('rev-3', '2026-12-12T05:00:00Z', baseEvidence.items, { status: 'failed' })} />);
+    expectNoCount('取得に失敗したため、件数は判定不可です。');
+    for (const next of [null as unknown as DecisionInboxInput, rev2]) { rerender(<App decisionInbox={next} />); expectNoCount(); }
+  });
+
+  it('rejects tied revisions and recovers with a lexically smaller revision that expires', () => {
+    const rev9 = makeInbox('rev-9', '2026-12-12T04:59:00Z');
+    const { rerender } = render(<App decisionInbox={rev9} />);
+    expectCount(2);
+    for (const next of [makeInbox('rev-99', '2026-12-12T04:59:00Z', [item('t-1', 'self', '判断待ち')]), rev9]) {
+      rerender(<App decisionInbox={next} />);
+      expectNoCount();
+    }
+    rerender(<App decisionInbox={makeInbox('rev-2', '2026-12-12T05:00:00Z', [item('t-3', 'self', '判断待ち')], { referenceUtc: '2026-12-12T05:01:00Z' })} />);
+    expectCount(1);
+    act(() => { vi.advanceTimersByTime(240_000); });
+    expectCount(1);
+    act(() => { vi.advanceTimersByTime(1); });
+    expectNoCount(STALE_TEXT);
+  });
+
+  it.each([
+    ['order', makeInbox('rev-5', '2026-12-12T04:58:00Z', [...baseEvidence.items].reverse())],
+    ['classification on same IDs', makeInbox('rev-5', '2026-12-12T04:58:00Z', [item('t-1', 'self', '判断待ち'), item('t-2', 'other', '判断待ち')])],
+    ['count', makeInbox('rev-5', '2026-12-12T04:58:00Z', [item('t-1', 'self', '判断待ち')])],
+    ['observedAt', makeInbox('rev-5', '2026-12-12T04:59:00Z')],
+  ])('rejects same-revision conflicting %s until a strictly newer revision', (_, conflict) => {
+    const rev5 = makeInbox('rev-5', '2026-12-12T04:58:00Z');
+    const { rerender } = render(<App decisionInbox={rev5} />);
+    expectCount(2);
+    for (const next of [conflict, rev5]) { rerender(<App decisionInbox={next} />); expectNoCount(); }
+    rerender(<App decisionInbox={makeInbox('rev-1', '2026-12-12T04:59:30Z', [item('t-1', 'self', '判断待ち')])} />);
+    expectCount(1);
+  });
+
+  it('starts fresh on new valid scope, disconnect, or omission', () => {
+    const { rerender } = render(<App decisionInbox={makeInbox('rev-2', '2026-12-12T04:59:00Z')} />);
+    expectCount(2);
+    rerender(<App decisionInbox={makeInbox('rev-1', '2026-12-12T04:58:00Z', [item('t-9', 'self', '判断待ち')], { scope: 'workspace-other' })} />);
+    expectCount(1);
+    rerender(<App decisionInbox={makeInbox('rev-1', '2026-12-12T04:58:00Z', baseEvidence.items, { scope: 'workspace-other', status: 'disconnected' })} />);
+    expectNoCount(DECISION_INBOX_DISCONNECTED_LABEL);
+    rerender(<App decisionInbox={makeInbox('rev-1', '2026-12-12T04:57:00Z', baseEvidence.items, { scope: 'workspace-other' })} />);
+    expectCount(2);
+    rerender(<App decisionInbox={undefined} />);
+    expectNoCount(DECISION_INBOX_DISCONNECTED_LABEL);
+    rerender(<App decisionInbox={makeInbox('rev-1', '2026-12-12T04:56:00Z', [item('t-1', 'self', '判断待ち')], { scope: 'workspace-other' })} />);
+    expectCount(1);
+  });
 });
