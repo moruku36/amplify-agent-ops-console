@@ -85,14 +85,45 @@ function isNonBlankId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.trim() === value;
 }
 
-export function getExactDecisionCount(
-  evidence: DecisionObservationEvidence,
-  policy: DecisionCountPolicy,
-): number | null {
+export interface DecisionInboxInput {
+  readonly evidence: DecisionObservationEvidence;
+  readonly policy: DecisionCountPolicy;
+}
+
+export type DecisionInboxState =
+  | { readonly kind: 'disconnected' | 'unfetched' | 'failed' | 'partial' | 'unknown' }
+  | { readonly kind: 'stale'; readonly observedAt: string }
+  | {
+      readonly kind: 'unconfirmed';
+      readonly confirmedMine: number;
+      readonly unconfirmedDecider: number;
+      readonly unconfirmedStatus: number;
+    }
+  | { readonly kind: 'exact'; readonly count: number };
+
+const INPUT_KEYS = ['evidence', 'policy'] as const;
+
+export function evaluateDecisionInbox(input?: DecisionInboxInput): DecisionInboxState {
+  if (input === undefined) return { kind: 'disconnected' };
   if (
-    !hasOwnRecord(evidence, EVIDENCE_KEYS) ||
-    !hasOwnRecord(policy, POLICY_KEYS) ||
-    evidence.status !== 'succeeded' ||
+    !hasOwnRecord(input, INPUT_KEYS) ||
+    !hasOwnRecord(input.evidence, EVIDENCE_KEYS) ||
+    !hasOwnRecord(input.policy, POLICY_KEYS)
+  ) {
+    return { kind: 'unknown' };
+  }
+
+  const { evidence, policy } = input;
+  if (
+    evidence.status === 'disconnected' ||
+    evidence.status === 'unfetched' ||
+    evidence.status === 'failed'
+  ) {
+    return { kind: evidence.status };
+  }
+  if (evidence.status !== 'succeeded') return { kind: 'unknown' };
+  if (evidence.coverage === 'partial') return { kind: 'partial' };
+  if (
     evidence.coverage !== 'complete' ||
     !isNonBlankId(evidence.observedScope) ||
     evidence.observedScope !== policy.expectedScope ||
@@ -107,25 +138,42 @@ export function getExactDecisionCount(
     !Array.isArray(evidence.items) ||
     evidence.items.length !== evidence.expectedTotal
   ) {
-    return null;
+    return { kind: 'unknown' };
   }
 
   const ageMs = Date.parse(policy.referenceUtc) - Date.parse(evidence.observedAt);
-  if (ageMs < 0 || ageMs > policy.maxAgeMs) return null;
+  if (!Number.isFinite(ageMs) || ageMs < 0) return { kind: 'unknown' };
 
   const seenIds = new Set<string>();
-  let count = 0;
+  let confirmedMine = 0;
+  let unconfirmedDecider = 0;
+  let unconfirmedStatus = 0;
   for (let i = 0; i < evidence.items.length; i += 1) {
-    if (!Object.hasOwn(evidence.items, i)) return null;
+    if (!Object.hasOwn(evidence.items, i)) return { kind: 'unknown' };
     const item = evidence.items[i];
     if (!hasOwnRecord(item, ITEM_KEYS) || !isNonBlankId(item.id) || seenIds.has(item.id)) {
-      return null;
+      return { kind: 'unknown' };
     }
     seenIds.add(item.id);
-    if (item.classification === 'mine') count += 1;
-    else if (item.classification !== 'excluded') return null;
+    if (item.classification === 'mine') confirmedMine += 1;
+    else if (item.classification === 'unconfirmed-decider') unconfirmedDecider += 1;
+    else if (item.classification === 'unconfirmed-status') unconfirmedStatus += 1;
+    else if (item.classification !== 'excluded') return { kind: 'unknown' };
   }
-  return count;
+
+  if (ageMs > policy.maxAgeMs) return { kind: 'stale', observedAt: evidence.observedAt };
+  if (unconfirmedDecider > 0 || unconfirmedStatus > 0) {
+    return { kind: 'unconfirmed', confirmedMine, unconfirmedDecider, unconfirmedStatus };
+  }
+  return { kind: 'exact', count: confirmedMine };
+}
+
+export function getExactDecisionCount(
+  evidence: DecisionObservationEvidence,
+  policy: DecisionCountPolicy,
+): number | null {
+  const state = evaluateDecisionInbox({ evidence, policy });
+  return state.kind === 'exact' ? state.count : null;
 }
 
 export function canReportZero(

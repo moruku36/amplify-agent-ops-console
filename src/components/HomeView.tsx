@@ -1,4 +1,4 @@
-import { DECISION_INBOX_DISCONNECTED_LABEL } from '../ui/decisionInbox';
+import { DecisionInbox, type DecisionInboxInput } from './DecisionInbox';
 import type { RefObject } from 'react';
 
 import type { AttentionItem } from '../domain/alerts';
@@ -18,6 +18,7 @@ import {
 } from '../ui/presentation';
 
 type HomeViewProps = {
+  readonly decisionInbox?: DecisionInboxInput;
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly items: readonly AttentionItem[];
   readonly groups: AttentionGroups;
@@ -47,6 +48,7 @@ const CARDS: readonly {
 ];
 
 export function HomeView({
+  decisionInbox,
   headingRef,
   items,
   groups,
@@ -59,11 +61,7 @@ export function HomeView({
         <h1 ref={headingRef} tabIndex={-1}>
           いま確認すること
         </h1>
-        <section aria-labelledby="decision-inbox-heading">
-          <h2 id="decision-inbox-heading">私の判断待ち</h2>
-          <p role="status">{DECISION_INBOX_DISCONNECTED_LABEL}</p>
-          <p>読み取り専用のローカルプレビューのため未接続です。下に続く既存のデモデータとは区別して表示しています。</p>
-        </section>
+        <DecisionInbox input={decisionInbox} />
         <p className="overview__status">
           {items.length === 0 ? '確認項目はありません' : `要確認 ${items.length}件`}
         </p>
