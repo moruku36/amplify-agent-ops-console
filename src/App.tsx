@@ -23,6 +23,7 @@ import {
 } from './ui/model';
 import type { DecisionInboxInput } from './ui/decisionInbox';
 import { formatJst, TAB_LABELS } from './ui/presentation';
+import { useLiveDecisionInbox } from './ui/useLiveDecisionInbox';
 
 type Tab = 'home' | ListTab;
 
@@ -44,6 +45,7 @@ interface AppProps {
 }
 
 export function App({ decisionInbox }: AppProps) {
+  const liveDecisionInbox = useLiveDecisionInbox(decisionInbox);
   const [state, dispatch] = useReducer(
     demoReducer,
     undefined,
@@ -145,7 +147,7 @@ export function App({ decisionInbox }: AppProps) {
       <main id="main-content" className="shell main-content" tabIndex={-1}>
         {state.view.name === 'home' ? (
           <HomeView
-            decisionInbox={decisionInbox}
+            decisionInbox={liveDecisionInbox}
             headingRef={headingRef}
             items={attention}
             groups={groups}

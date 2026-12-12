@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { HomeView } from '../components/HomeView';
 import {
@@ -165,5 +165,122 @@ describe('App DecisionInbox integration', () => {
     render(<App decisionInbox={{ evidence, policy: POLICY }} />);
     expect(inboxText()).toMatch(/(?:全体の|現在の)件数は判定不可です。/);
     expect(inboxText()).not.toMatch(COUNT_RE);
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.parse('2026-01-01T00:00:00Z'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const STALE_TEXT = '情報が古いため、現在の件数は判定不可です。';
+
+  it.each([
+    ['positive', baseEvidence, 180_000, '本人の判断待ち 2 件'],
+    ['zero at boundary', { ...baseEvidence, observedAt: '2026-12-12T04:55:00Z',
+      items: [item('t-3', 'other', '判断待ち'), item('t-4', 'self', '判断済み')] }, 0, '本人の判断待ち 0 件'],
+    ['unconfirmed', { ...baseEvidence, expectedTotal: 1,
+      items: [item('t-5', 'unknown', '判断待ち')] }, 180_000, '未確認項目があるため、総数は判定不可です。'],
+  ] as const)('expires %s at maxAgeMs + 1ms without new props', (_, evidence, ttlMs, before) => {
+    render(<App decisionInbox={{ evidence, policy: POLICY }} />);
+    expect(inboxText()).toContain(before);
+    if (ttlMs > 0) {
+      act(() => { vi.advanceTimersByTime(ttlMs); });
+      expect(inboxText()).toContain(before);
+    }
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    expect(inboxText()).toContain(evidence.observedAt);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['visibilitychange', () => document], ['pageshow', () => window], ['focus', () => window],
+  ] as const)('expires on %s after suspended time without running timers', (eventName, getTarget) => {
+    render(<App decisionInbox={{ evidence: baseEvidence, policy: POLICY }} />);
+    vi.setSystemTime(Date.now() + 180_001);
+    act(() => { getTarget().dispatchEvent(new Event(eventName)); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    expect(inboxText()).toContain(baseEvidence.observedAt);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not extend freshness on cloned rerender and cancels old timer on replacement', () => {
+    const { rerender } = render(<App decisionInbox={{ evidence: baseEvidence, policy: POLICY }} />);
+    act(() => { vi.advanceTimersByTime(100_000); });
+    const cloned: DecisionInboxInput = {
+      evidence: { ...baseEvidence, items: baseEvidence.items.map((x) => ({ ...x })) },
+      policy: { ...POLICY },
+    };
+    rerender(<App decisionInbox={cloned} />);
+    act(() => { vi.advanceTimersByTime(80_000); });
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    rerender(<App decisionInbox={{
+      evidence: { ...baseEvidence, observedRevision: 'rev-2' },
+      policy: { ...POLICY, expectedRevision: 'rev-2' },
+    }} />);
+    act(() => { vi.advanceTimersByTime(100_000); });
+    const rev3At = '2026-12-12T05:01:00Z';
+    rerender(<App decisionInbox={{
+      evidence: { ...baseEvidence, observedRevision: 'rev-3', observedAt: rev3At },
+      policy: { ...POLICY, expectedRevision: 'rev-3', referenceUtc: '2026-12-12T05:01:40Z' },
+    }} />);
+    act(() => { vi.advanceTimersByTime(180_001); });
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    act(() => { vi.advanceTimersByTime(79_999); });
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    expect(inboxText()).toContain(rev3At);
+  });
+
+  it('cleans up timers on future input and unmount, and handles bounded long delays', () => {
+    const { rerender, unmount } = render(<App decisionInbox={{ evidence: baseEvidence, policy: POLICY }} />);
+    expect(vi.getTimerCount()).toBe(1);
+    rerender(<App decisionInbox={{ evidence: { ...baseEvidence, observedAt: '2026-12-12T05:01:00Z' }, policy: POLICY }} />);
+    expect(inboxText()).toContain('現在の件数は判定不可です。');
+    expect(vi.getTimerCount()).toBe(0);
+    const longPolicy: DecisionCountPolicy = { ...POLICY, referenceUtc: baseEvidence.observedAt, maxAgeMs: 2_500_000_000 };
+    rerender(<App decisionInbox={{ evidence: baseEvidence, policy: longPolicy }} />);
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => { vi.advanceTimersByTime(2_147_483_647); });
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    act(() => { vi.advanceTimersByTime(352_516_353); });
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    expect(vi.getTimerCount()).toBe(0);
+    rerender(<App decisionInbox={{ evidence: baseEvidence, policy: POLICY }} />);
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('re-arms expiry from original receipt when maxAgeMs increases after expiry', () => {
+    const { rerender } = render(<App decisionInbox={{ evidence: baseEvidence, policy: POLICY }} />);
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+
+    act(() => { vi.advanceTimersByTime(180_001); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    expect(vi.getTimerCount()).toBe(0);
+
+    act(() => { vi.advanceTimersByTime(60_000); });
+    rerender(<App decisionInbox={{ evidence: baseEvidence, policy: { ...POLICY, maxAgeMs: 420_000 } }} />);
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    expect(vi.getTimerCount()).toBe(1);
+
+    act(() => { vi.advanceTimersByTime(59_999); });
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(inboxText()).toContain(STALE_TEXT);
+    expect(inboxText()).toContain(baseEvidence.observedAt);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
