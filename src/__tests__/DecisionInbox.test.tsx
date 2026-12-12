@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { HomeView } from '../components/HomeView';
 import {
-  classifyDecisionFields, DECISION_INBOX_DISCONNECTED_LABEL,
+  classifyDecisionFields, DECISION_INBOX_DISCONNECTED_LABEL, toDecisionInboxInput,
   type DecisionCountPolicy, type DecisionInboxInput, type DecisionObservationEvidence,
 } from '../ui/decisionInbox';
 
@@ -120,6 +120,113 @@ describe('App DecisionInbox integration', () => {
   };
   const inboxText = () =>
     screen.getByRole('region', { name: '私の判断待ち' }).textContent ?? '';
+
+  const rawSnap = (evidence: Record<string, unknown>, policy: unknown = { ...POLICY }) =>
+    ({ evidence: { ...baseEvidence, ...evidence }, policy });
+
+  it('rejects malformed, sparse, and inherited raw snapshots without counts', () => {
+    const { expectedTotal: _t, ...noTotal } = baseEvidence;
+    const { maxAgeMs: _m, ...noMaxAge } = POLICY;
+    const empty = { expectedTotal: 0, items: [] };
+    const row = { id: 't-1', decider: 'self', requestLabel: '判断待ち' };
+    const proto = (p: object, o: object) => Object.assign(Object.create(p), o);
+    const malformedCases: readonly unknown[] = [
+      undefined, null, {},
+      { evidence: { ...baseEvidence, ...empty } },
+      { evidence: { ...noTotal, items: [] }, policy: { ...POLICY } },
+      rawSnap({ expectedTotal: 1, items: [] }),
+      rawSnap(empty, noMaxAge),
+      rawSnap(empty, { ...POLICY, maxAgeMs: '300000' }),
+      rawSnap({ expectedTotal: '0', items: [] }),
+      rawSnap({ expectedTotal: 0, items: null }),
+      rawSnap({ status: 'ok', ...empty }),
+      rawSnap({ expectedTotal: 1, items: [null] }),
+      rawSnap({ expectedTotal: 1, items: [{}] }),
+      rawSnap({ expectedTotal: 1, items: [{ ...row, id: 123 }] }),
+      rawSnap({ expectedTotal: 1, items: [{ ...row, id: '  ' }] }),
+      rawSnap({ expectedTotal: 2, items: [row, row] }),
+      Object.create(rawSnap(empty)),
+      { evidence: proto({ expectedTotal: 0 }, { ...noTotal, items: [] }), policy: { ...POLICY } },
+      rawSnap(empty, proto({ maxAgeMs: POLICY.maxAgeMs }, noMaxAge)),
+      rawSnap({ expectedTotal: 1, items: [proto({ id: 't-1' }, { decider: 'self', requestLabel: '判断待ち' })] }),
+      rawSnap({ expectedTotal: 1, items: new Array<unknown>(1) }),
+      rawSnap({ expectedTotal: 1, items: Object.setPrototypeOf(new Array<unknown>(1), proto(Array.prototype, { 0: row })) }),
+    ];
+    const { rerender } = render(<App decisionInbox={toDecisionInboxInput(null)} />);
+    for (const raw of malformedCases) {
+      rerender(<App decisionInbox={toDecisionInboxInput(raw)} />);
+      expect(inboxText()).toContain('現在の件数は判定不可です。');
+      expect(inboxText()).not.toContain(DECISION_INBOX_DISCONNECTED_LABEL);
+      expect(inboxText()).not.toMatch(COUNT_RE);
+    }
+  });
+
+  it('recovers after malformed and still rejects older observations', () => {
+    const validRaw = rawSnap({
+      expectedTotal: 3,
+      items: [
+        { id: 't-1', decider: 'self', requestLabel: '判断待ち', reason: 'urgent', start: '2026-12-12' },
+        { id: 't-2', decider: 'self', requestLabel: '判断待ち' },
+        { id: 't-3', decider: 'other', requestLabel: '判断待ち', classification: 'mine' },
+      ],
+    });
+    const mapped = toDecisionInboxInput(validRaw);
+    expect(Object.keys(mapped.evidence.items[0] ?? {})).toEqual(['id', 'classification']);
+
+    const { rerender } = render(<App decisionInbox={mapped} />);
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    rerender(<App decisionInbox={toDecisionInboxInput({})} />);
+    expect(inboxText()).toContain('現在の件数は判定不可です。');
+    expect(inboxText()).not.toContain(DECISION_INBOX_DISCONNECTED_LABEL);
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    rerender(<App decisionInbox={toDecisionInboxInput(validRaw)} />);
+    expect(inboxText()).toContain('本人の判断待ち 2 件');
+    rerender(<App decisionInbox={toDecisionInboxInput(undefined)} />);
+    rerender(<App decisionInbox={toDecisionInboxInput(rawSnap(
+      { observedRevision: 'rev-0', observedAt: '2026-12-12T04:57:00Z', expectedTotal: 1, items: [{ id: 't-old', decider: 'self', requestLabel: '判断待ち' }] },
+      { ...POLICY, expectedRevision: 'rev-0' },
+    ))} />);
+    expect(inboxText()).toContain('判定不可');
+    expect(inboxText()).not.toMatch(COUNT_RE);
+  });
+
+  it('classifies mixed unknown or inherited optional fields and ignores forged classification', () => {
+    const mixedRaw = rawSnap({
+      expectedTotal: 8,
+      items: [
+        { id: 't-mine', decider: 'self', requestLabel: '判断待ち', classification: 'excluded' },
+        { id: 't-no-dec', requestLabel: '判断待ち', classification: 'mine' },
+        { id: 't-bad-dec', decider: 123, requestLabel: '判断待ち', classification: 'excluded' },
+        Object.assign(Object.create({ decider: 'self' }), { id: 't-inh-dec', requestLabel: '判断待ち' }),
+        { id: 't-id-only', classification: 'mine' },
+        { id: 't-bad-req', decider: 'self', requestLabel: 42, classification: 'mine' },
+        Object.assign(Object.create({ requestLabel: '判断待ち' }), { id: 't-inh-req', decider: 'self' }),
+        { id: 't-excl', decider: 'other', requestLabel: '判断待ち', classification: 'mine' },
+      ],
+    });
+    render(<App decisionInbox={toDecisionInboxInput(mixedRaw)} />);
+    expect(inboxText()).toContain('未確認項目があるため、総数は判定不可です。');
+    expect(inboxText()).toContain('確認済みの本人分：1 件');
+    expect(inboxText()).toContain('判断者未確認 3 件・判断状態未確認 3 件');
+    expect(inboxText()).not.toContain('本人の判断待ち');
+  });
+
+  it('bridges valid zero and preserves partial and failed raw snapshots', () => {
+    const { rerender } = render(
+      <App decisionInbox={toDecisionInboxInput(rawSnap({ expectedTotal: 0, items: [] }))} />,
+    );
+    expect(inboxText()).toContain('本人の判断待ち 0 件');
+    rerender(<App decisionInbox={toDecisionInboxInput(rawSnap({
+      coverage: 'partial', expectedTotal: 2, items: [{ id: 't-1', decider: 'self', requestLabel: '判断待ち' }],
+    }))} />);
+    expect(inboxText()).toContain('一部のみ取得できたため、全体の件数は判定不可です。');
+    expect(inboxText()).not.toMatch(COUNT_RE);
+    rerender(<App decisionInbox={toDecisionInboxInput(rawSnap({
+      status: 'failed', coverage: 'unknown', observedAt: '', expectedTotal: 0, items: [],
+    }))} />);
+    expect(inboxText()).toContain('取得に失敗したため、件数は判定不可です。');
+    expect(inboxText()).not.toMatch(COUNT_RE);
+  });
 
   it('drops positive count on failure and input removal', () => {
     const { rerender } = render(

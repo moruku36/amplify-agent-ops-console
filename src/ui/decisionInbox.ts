@@ -182,3 +182,79 @@ export function canReportZero(
 ): boolean {
   return getExactDecisionCount(evidence, policy) === 0;
 }
+
+const RAW_ITEM_KEYS: readonly string[] = ['id'];
+
+const unavailableInput = (): DecisionInboxInput => ({
+  evidence: {
+    status: 'unknown', coverage: 'unknown', observedScope: '', observedRevision: '',
+    observedAt: '', expectedTotal: -1, items: [],
+  },
+  policy: { expectedScope: '', expectedRevision: '', referenceUtc: '', maxAgeMs: 0 },
+});
+
+function isOwnRecord(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    && keys.every((key) => Object.hasOwn(value, key));
+}
+
+const isStatus = (v: unknown): v is DecisionObservationStatus =>
+  v === 'succeeded' || v === 'failed' || v === 'disconnected'
+  || v === 'unfetched' || v === 'unknown';
+
+const isCoverage = (v: unknown): v is DecisionObservationCoverage =>
+  v === 'complete' || v === 'partial' || v === 'unknown';
+
+/**
+ * Structurally converts an unvalidated app-side snapshot ({ evidence, policy } with
+ * { id, decider?, requestLabel? } items; optional fields are not required) to DecisionInboxInput.
+ * Requires own keys (including optional fields), ignores extra/classification fields, returns
+ * an unknown-status fallback on structural errors, and leaves semantic validation to App/evaluateDecisionInbox.
+ */
+export function toDecisionInboxInput(snapshot: unknown): DecisionInboxInput {
+  if (!isOwnRecord(snapshot, INPUT_KEYS)) return unavailableInput();
+  const { evidence: rawEvidence, policy: rawPolicy } = snapshot;
+  if (!isOwnRecord(rawEvidence, EVIDENCE_KEYS) || !isOwnRecord(rawPolicy, POLICY_KEYS)) {
+    return unavailableInput();
+  }
+
+  const {
+    status, coverage, observedScope, observedRevision, observedAt, expectedTotal,
+    items: rawItems,
+  } = rawEvidence;
+  const { expectedScope, expectedRevision, referenceUtc, maxAgeMs } = rawPolicy;
+
+  if (
+    !isStatus(status) || !isCoverage(coverage)
+    || typeof observedScope !== 'string' || typeof observedRevision !== 'string'
+    || typeof observedAt !== 'string' || typeof expectedTotal !== 'number'
+    || !Array.isArray(rawItems)
+    || typeof expectedScope !== 'string' || typeof expectedRevision !== 'string'
+    || typeof referenceUtc !== 'string' || typeof maxAgeMs !== 'number'
+  ) {
+    return unavailableInput();
+  }
+
+  const items: DecisionObservationItem[] = [];
+  for (let i = 0; i < rawItems.length; i += 1) {
+    if (!Object.hasOwn(rawItems, i)) return unavailableInput();
+    const row: unknown = rawItems[i];
+    if (!isOwnRecord(row, RAW_ITEM_KEYS)) return unavailableInput();
+    const id = row['id'];
+    if (typeof id !== 'string') return unavailableInput();
+    items.push({
+      id,
+      classification: classifyDecisionFields(
+        Object.hasOwn(row, 'decider') ? row['decider'] : undefined,
+        Object.hasOwn(row, 'requestLabel') ? row['requestLabel'] : undefined,
+      ),
+    });
+  }
+
+  return {
+    evidence: {
+      status, coverage, observedScope, observedRevision, observedAt, expectedTotal, items,
+    },
+    policy: { expectedScope, expectedRevision, referenceUtc, maxAgeMs },
+  };
+}
