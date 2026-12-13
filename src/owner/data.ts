@@ -131,6 +131,21 @@ export function parseBoard(value: unknown): Board {
   };
 }
 
+const CURRENCY_CODE = /^[A-Za-z]{3}$/;
+
+/** Validates an Intl well-formed 3-letter ASCII currency code before uppercasing. */
+export function normalizeCurrency(value: unknown): string | null {
+  if (typeof value !== 'string' || !CURRENCY_CODE.test(value)) return null;
+  return value.toUpperCase();
+}
+
+function currencyCode(value: unknown, path: string, required: boolean): string {
+  if (value === undefined || value === null || value === '') {
+    return required ? fail(path) : '';
+  }
+  return normalizeCurrency(value) ?? fail(path);
+}
+
 export function parseUsage(value: unknown): Usage {
   const root = version1(value, 'usage');
   return {
@@ -142,20 +157,31 @@ export function parseUsage(value: unknown): Usage {
       const path = `usage.items[${index}]`;
       const item = object(entry, path);
       if (item.kind !== 'quota' && item.kind !== 'balance') return fail(`${path}.kind`);
-      const currency = text(item.currency ?? 'USD', `${path}.currency`);
+      const itemValue = amount(item.value, `${path}.value`);
+      const spend = amount(item.spend, `${path}.spend`);
+      const currency = currencyCode(
+        item.currency,
+        `${path}.currency`,
+        item.kind === 'balance' && itemValue !== null,
+      );
+      const spendCurrency = currencyCode(
+        item.spendCurrency ?? currency,
+        `${path}.spendCurrency`,
+        spend !== null,
+      );
       return {
         id: text(item.id, `${path}.id`),
         name: text(item.name, `${path}.name`),
         kind: item.kind,
         label: text(item.label ?? '', `${path}.label`),
-        value: amount(item.value, `${path}.value`),
+        value: itemValue,
         currency,
         observed: item.observed == null ? null : time(item.observed, `${path}.observed`),
         reset: item.reset == null ? null : time(item.reset, `${path}.reset`),
         note: text(item.note ?? '', `${path}.note`),
         direction: item.direction === 'used' ? 'used' : 'remaining',
-        spend: amount(item.spend, `${path}.spend`),
-        spendCurrency: text(item.spendCurrency ?? currency, `${path}.spendCurrency`),
+        spend,
+        spendCurrency,
       };
     }),
   };
