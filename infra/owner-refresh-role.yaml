@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Lets one GitHub Actions workflow deploy the owner dashboard to the preview
+  environment. No access key is stored. IAM and CloudFormation add no charge.
+Parameters:
+  GitHubSubject:
+    Type: String
+    Description: OIDC subject of the only branch allowed to deploy (repo:...:ref:refs/heads/main)
+    AllowedPattern: 'repo:[^*?]+:ref:refs/heads/main'
+  AppName:
+    Type: String
+    Default: ops-console
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  RefreshRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ops-console-owner-refresh
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHubProvider }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: deploy-preview-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadApp
+                Effect: Allow
+                Action: amplifygen3:GetApp
+                Resource: !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}'
+              - Sid: UploadSource
+                Effect: Allow
+                Action: amplifygen3:CreateSourceUpload
+                Resource: '*'
+              - Sid: DeployPreview
+                Effect: Allow
+                Action:
+                  - amplifygen3:CreateDeployment
+                  - amplifygen3:GetDeployment
+                  - amplifygen3:ListAliases
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/preview'
+                  - !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/preview/*'
+Outputs:
+  RoleArn:
+    Value: !GetAtt RefreshRole.Arn

@@ -10,7 +10,7 @@ Agent Ops Console is designed to help one operator decide what needs attention a
 
 **A04 is the separate, bilingual public preview.** It reports the task board, daily balance log, and GitHub status lounge as “Not connected.” Missing data is not zero, and the preview does not report alerts or an all-clear. It has no fabricated or personal records and makes no API calls.
 
-Only the free Firebase Hosting Spark plan is in scope for any future release. The fixture-backed A03 demo is not eligible for publication. Nothing has been deployed, and there is no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
+Only the free Firebase Hosting Spark plan is in scope for any future release. The fixture-backed A03 demo is not eligible for publication. A03 and A04 have not been deployed and have no public URL. No Blaze upgrade, Cloud Logging integration or CloudWatch Logs charges are permitted.
 
 The event requires an app built on the AWS Amplify free tier and deployed on Amplify. A Firebase-only release cannot meet that requirement, so submission is on hold under this plan.
 
@@ -30,6 +30,30 @@ npm run preview
 `npm run build` replaces `dist/` with the A04 preview. Open the loopback URL printed by `npm run preview` for Japanese, then follow the English link to `/en/`. The preview works without JavaScript. It builds from `public-static/`, without copying Vite `public/` files or exposing dotenv or process environment variables. For Hosting, run `npm run package:public` after a successful build. Only the verified `dist-public/` staging directory is eligible for release. [A04 release and rollback gate](docs/implementation.en.md#a04-release-and-rollback-gate)
 
 Use `npm run dev:demo` (also `npm run dev`) for the local, fixture-backed A03 console. `npm run build:demo` writes to `dist-demo/`, never to `dist/`. Do not publish `dist-demo/`. `npm test` runs the existing A02/A03 tests and the A04 regressions for both languages and the actual production artifact, including a clean build without A03 inputs and tests for public-directory, environment, and stale-output leaks.
+
+## Owner dashboard (real data, owner only)
+
+`npm run dev:owner` opens `/owner.html`, which shows the task board, token balances and lounge on one page. It opens in English, with a button to switch to Japanese. Task titles and posts are shown as written, not translated. It is separate from the A03 demo and is not included in the output of `npm run build` or `npm run build:demo`.
+
+Data comes from the git-ignored `private-data/` directory. This repository is public, so never commit real data. A source without a file is shown as unknown, not zero.
+
+| File | How to refresh |
+| --- | --- |
+| `lounge.json` | `npm run sync:lounge` reads `origin/main` of the sibling `agent-lounge` clone; pass another path with `npm run sync:lounge -- <path>` |
+| `usage.json` | `npm run sync:usage` fetches the balance site's morning report. The address comes from `USAGE_URL`, or from `sourceUrl` in the saved file |
+| `board.json` | `npm run sync:board` reads the shared link in headless Google Chrome. The address comes from `BOARD_URL`, or from `sourceUrl` in the saved file |
+
+The same page is also hosted in the `preview` environment of an AWS Amplify Gen 3 app. It requires an IAM Identity Center sign-in and is limited to a group that contains only the owner. It shows the data as of the last deployment.
+
+Around 06:15 JST every day, a GitHub Actions workflow in the private `agent-lounge` repository refreshes all three sources and deploys them. GitHub may start it late. A source that cannot be read keeps its previous content and time, and the run is marked as failed. `infra/owner-refresh-role.yaml` defines the AWS role, which can deploy only to `preview`. No access key is stored.
+
+To update by hand:
+
+1. Refresh the three files above and run `npm run build:owner`. This writes `dist-owner/`, which contains real data and is git-ignored.
+2. Zip the contents of `dist-owner/` with `index.html` at the top level.
+3. In Amplify, create a deployment from the zip. Choose prebuilt assets and the `preview` environment.
+
+`production` holds only a placeholder page and has the same access control. **Disabling access control on an environment makes its content public immediately.**
 
 ## A02 domain layer and A03 UI
 

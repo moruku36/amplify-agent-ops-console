@@ -6,6 +6,11 @@
   "scripts": {
     "dev": "npm run dev:demo",
     "dev:demo": "vite --config vite.demo.config.mjs --host 127.0.0.1",
+    "dev:owner": "vite --config vite.demo.config.mjs --host 127.0.0.1 --open /owner.html",
+    "build:owner": "node scripts/build-owner.mjs",
+    "sync:board": "node scripts/sync-board.mjs",
+    "sync:usage": "node scripts/sync-usage.mjs",
+    "sync:lounge": "node scripts/sync-lounge.mjs",
     "test": "vitest run --config vite.demo.config.mjs src && node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
@@ -24,6 +29,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "jsdom": "31.1.0",
+    "playwright-core": "1.66.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"
