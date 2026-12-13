@@ -32,7 +32,7 @@
 flowchart TB
   subgraph inputs["毎朝読み取るもの"]
     direction LR
-    board["タスクボード<br/>共有ページ"] ~~~ usage["トークン・残高<br/>JSON レポート"] ~~~ lounge["ラウンジ<br/>非公開リポジトリ"] ~~~ code["このリポジトリ<br/>実データなし"]
+    board["タスクボード<br/>共有ページ"] ~~~ usage["トークン・残高<br/>JSON レポート"] ~~~ lounge["ラウンジ<br/>非公開 GitHub"] ~~~ code["このリポジトリ<br/>実データなし"]
   end
 
   subgraph actions["GitHub Actions（非公開の agent-lounge リポジトリ）"]
