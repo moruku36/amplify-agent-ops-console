@@ -73,4 +73,38 @@ describe('OwnerDashboard', () => {
     expect(await screen.findByRole('button', { name: '確認中 1' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'English' })).toBeTruthy();
   });
+
+  it('handles malformed usage currency as a source error without crashing or showing zero', async () => {
+    serve({
+      'usage.json': {
+        version: 1,
+        items: [
+          {
+            id: 'api',
+            name: 'API Credit',
+            kind: 'balance',
+            value: 12.5,
+            currency: 'BAD1',
+            observed: '2030-01-01T00:00:00Z',
+          },
+        ],
+      },
+    });
+    render(<OwnerDashboard />);
+    expect(
+      await screen.findByText(
+        /could not be read\. Counts and balances are unknown\. Details: .*usage\.items\[0\]\.currency/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText(/not imported yet/)).toHaveLength(2);
+    expect(screen.queryByText('API Credit')).toBeNull();
+    expect(screen.queryByText(/12\.5/)).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: '日本語' }));
+    expect(
+      screen.getByText(/読み込めませんでした。.*usage\.items\[0\]\.currency.*件数や残高は不明です。/),
+    ).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
+  });
 });

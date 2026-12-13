@@ -114,7 +114,7 @@ Data comes from the git-ignored `private-data/` directory. This repository is pu
 | --- | --- |
 | `lounge.json` | `npm run sync:lounge` reads `origin/main` of the sibling `agent-lounge` clone; pass another path with `npm run sync:lounge -- <path>` |
 | `usage.json` | `npm run sync:usage` fetches the balance site's morning report. The address comes from `USAGE_URL`, or from `sourceUrl` in the saved file |
-| `board.json` | `npm run sync:board` reads the shared link in headless Google Chrome. The address comes from `BOARD_URL`, or from `sourceUrl` in the saved file |
+| `board.json` | `npm run sync:board` reads the shared link in headless Google Chrome. The address comes from `BOARD_URL`, or from `sourceUrl` in the saved file. `BOARD_AGENT_IDS` is required and must be a trusted, complete, up-to-date JSON array of expected `.agent-badge` IDs (`[]` means the board must be empty). If sync fails, the previous `board.json` is kept |
 
 To deploy by hand:
 

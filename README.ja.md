@@ -114,7 +114,7 @@ Amplify の Basic プランと、非公開リポジトリ向けの GitHub Action
 | --- | --- |
 | `lounge.json` | `npm run sync:lounge`。隣の `agent-lounge` クローンの `origin/main` から作ります。別の場所なら `npm run sync:lounge -- <パス>` |
 | `usage.json` | `npm run sync:usage`。残高サイトの朝レポートを取得します。取得元は環境変数 `USAGE_URL`、なければ保存済みファイルの `sourceUrl` です |
-| `board.json` | `npm run sync:board`。共有リンクを画面なしの Google Chrome で開いて読み取ります。取得元は `BOARD_URL`、なければ保存済みファイルの `sourceUrl` です |
+| `board.json` | `npm run sync:board`。共有リンクを画面なしの Google Chrome で開いて読み取ります。取得元は `BOARD_URL`、なければ保存済みファイルの `sourceUrl` です。`BOARD_AGENT_IDS` は必須で、信頼できる完全かつ最新の `.agent-badge` ID の JSON 配列を設定します（`[]` は空ボードでなければならないことを意味します）。失敗時は前回の `board.json` を保持します |
 
 手動でデプロイする場合の手順です。
 

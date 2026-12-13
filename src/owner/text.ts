@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import { formatAge, formatJst } from '../ui/presentation';
+import { normalizeCurrency } from './data';
 
 export type Language = 'en' | 'ja';
 
@@ -210,13 +211,22 @@ function englishAge(from: string, now: string): string {
   return hours < 24 ? `${plural(hours, 'hour')} ago` : `${plural(Math.floor(hours / 24), 'day')} ago`;
 }
 
+function formatMoney(locale: string, unknown: string, value: number, currency: string): string {
+  const code = normalizeCurrency(currency);
+  if (typeof value !== 'number' || !Number.isFinite(value) || code === null) return unknown;
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: code }).format(value);
+  } catch {
+    return unknown;
+  }
+}
+
 export const TEXT = {
   ja: {
     ...ja,
     time: formatJst,
     age: (from: string, now: string) => formatAge(from, now),
-    money: (value: number, currency: string) =>
-      new Intl.NumberFormat('ja-JP', { style: 'currency', currency }).format(value),
+    money: (value: number, currency: string) => formatMoney('ja-JP', ja.unknown, value, currency),
     term: (value: string) => value,
     role: (value: string) => value,
   },
@@ -224,8 +234,7 @@ export const TEXT = {
     ...en,
     time: (timestamp: string) => `${englishTime.format(new Date(timestamp))} JST`,
     age: englishAge,
-    money: (value: number, currency: string) =>
-      new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value),
+    money: (value: number, currency: string) => formatMoney('en-US', en.unknown, value, currency),
     term: (value: string) => TERMS[value] ?? value,
     role: (value: string) => {
       const role = value.split('・').map((part) => TERMS[part] ?? part).join(', ');
