@@ -10,7 +10,7 @@
 
 **A04 は A03 と分離した日英対応の公開プレビュー**です。タスクボード、日次残高記録、GitHub のラウンジをすべて「未接続」と表示します。不明をゼロとして扱わず、架空の警告や「問題なし」の表示もしません。架空の記録や個人の記録は含まず、API 通信も行いません。
 
-今後公開する場合の配信先は Firebase Hosting の無料 Spark プランのみです。架空データを含む A03 は公開対象外です。未デプロイで、公開 URL はありません。Blaze への変更、Cloud Logging 連携、CloudWatch Logs の課金は対象外です。
+今後公開する場合の配信先は Firebase Hosting の無料 Spark プランのみです。架空データを含む A03 は公開対象外です。A03 と A04 は未デプロイで、公開 URL はありません。Blaze への変更、Cloud Logging 連携、CloudWatch Logs の課金は対象外です。
 
 大会は AWS Amplify 無料枠で構築して Amplify にデプロイしたアプリを求めています。Firebase だけの公開ではこの要件を満たさないため、現方針では応募を保留します。
 
@@ -30,6 +30,30 @@ npm run preview
 `npm run build` は `dist/` を A04 の公開プレビューで置き換えます。`npm run preview` が表示するループバック URL で日本語版を開き、English リンクから `/en/` の英語版に移動できます。JavaScript は不要です。ビルド元は `public-static/` で、Vite の `public/` ファイルをコピーせず、`.env` ファイルやプロセスの環境変数を埋め込みません。Hosting 用にはビルド成功後に `npm run package:public` を実行します。公開候補は検証済みの `dist-public/` のみです。[A04 の公開・切り戻し判定](docs/implementation.ja.md#a04-の公開切り戻し判定)
 
 架空データを使う A03 のローカル検証には `npm run dev:demo`（または `npm run dev`）を使います。`npm run build:demo` の出力先は `dist-demo/` で、`dist/` は上書きしません。`dist-demo/` は公開しません。`npm test` は既存の A02・A03 テストに加え、A04 の日英画面と本番成果物を検証します。A03 のファイルなしでビルドでき、`public/`、環境変数、前回の出力が成果物に混入しないことも確認します。
+
+## 本人用の画面（実データ・本人のみ）
+
+`npm run dev:owner` で `/owner.html` を開きます。タスクボード、トークン・残高、ラウンジを1画面に並べます。表示は英語が基本で、右上のボタンで日本語に切り替えられます。タスク名や投稿の本文は翻訳せず原文のまま表示します。A03 のデモとは別の画面で、`npm run build` と `npm run build:demo` の出力には含まれません。
+
+データは Git 管理外の `private-data/` から読みます。このリポジトリは公開されているため、実データをコミットしないでください。ファイルがないデータ源は0件ではなく「不明」と表示します。
+
+| ファイル | 更新方法 |
+| --- | --- |
+| `lounge.json` | `npm run sync:lounge`。隣の `agent-lounge` クローンの `origin/main` から作ります。別の場所なら `npm run sync:lounge -- <パス>` |
+| `usage.json` | `npm run sync:usage`。残高サイトの朝レポートを取得します。取得元は環境変数 `USAGE_URL`、なければ保存済みファイルの `sourceUrl` です |
+| `board.json` | `npm run sync:board`。共有リンクを画面なしの Google Chrome で開いて読み取ります。取得元は `BOARD_URL`、なければ保存済みファイルの `sourceUrl` です |
+
+同じ画面を AWS Amplify Gen 3 の `preview` 環境にも置いています。IAM Identity Center のログインが必要で、本人だけのグループに限定しています。表示するのはデプロイした時点のデータです。
+
+毎朝 6:15（JST）ごろ、非公開の `agent-lounge` リポジトリの GitHub Actions が3つのデータを取得し直してデプロイします。開始は GitHub の混雑で遅れることがあります。取得できなかったデータ源は前回の内容と時刻のまま残り、その回の実行は失敗として記録されます。AWS の権限は `infra/owner-refresh-role.yaml` で定義し、`preview` へのデプロイに限定しています。アクセスキーは保存しません。
+
+手動で更新する場合の手順です。
+
+1. 上の3ファイルを更新し、`npm run build:owner` を実行します。実データ入りの `dist-owner/` ができます（Git 管理外）。
+2. `dist-owner/` の中身を、`index.html` が最上位に来るように zip にします。
+3. Amplify の「デプロイを作成」で zip を選び、「ビルド済みのアセット」と `preview` を指定します。
+
+`production` には仮ページだけを置き、同じアクセス制御をかけています。**アクセス制御を無効にすると、その環境の内容がすぐに誰でも見られる状態になります。**
 
 ## A02 のドメイン層と A03 の画面
 
